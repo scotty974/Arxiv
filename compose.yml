@@ -1,0 +1,70 @@
+services:
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    command: "server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json"
+    ports:
+      - "8333:8333"
+      - "8888:8888"
+    volumes:
+      - seaweed_data:/data
+      - ./s3.json:/etc/seaweedfs/s3.json:ro
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: warehouse
+      POSTGRES_PASSWORD: warehouse
+      POSTGRES_DB: warehouse
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  dagster:
+    build: ./arxiv_pipeline
+    ports:
+      - "3000:3000"
+    environment:
+      S3_ENDPOINT_URL: http://seaweedfs:8333
+      AWS_ACCESS_KEY_ID: dagster
+      AWS_SECRET_ACCESS_KEY: dagster-secret-key
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: warehouse
+      POSTGRES_PASSWORD: warehouse
+      POSTGRES_DB: warehouse
+    volumes:
+      - dagster_home:/opt/dagster/dagster_home
+      # Code source monte pour recharger sans rebuild (bouton Reload dans l'UI)
+      - ./arxiv_pipeline/src:/opt/dagster/app/src
+    depends_on:
+      - seaweedfs
+      - postgres
+
+
+  metabase:
+    image: metabase/metabase:latest
+    container_name: metabase
+    hostname: metabase
+    volumes:
+      - /dev/urandom:/dev/random:ro
+    ports:
+      - 3001:3000
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_DBNAME: metabaseappdb
+      MB_DB_PORT: 5432
+      MB_DB_USER: warehouse
+      MB_DB_PASS: warehouse
+      MB_DB_HOST: postgres
+    healthcheck:
+      test: curl --fail -I http://localhost:3000/api/health || exit 1
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  seaweed_data:
+  dagster_home:
+  pg_data:

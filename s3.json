@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "dagster",
+      "credentials": [
+        {
+          "accessKey": "dagster",
+          "secretKey": "dagster-secret-key"
+        }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}
